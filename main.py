@@ -126,34 +126,48 @@ while True:
                 print("4.修改每日截止时间")
                 print("5.返回")
 
-                update_choice = int(input("请选择要修改的内容："))
+                update_choice = input("请选择要修改的内容：")
 
                 match update_choice:
-                    case 1:
+                    case "1":
                         new_name = input("请输入新的任务名称：")
                         updated_task = {
                             "name": new_name
                         }
-                    case 2:
-                        new_target = int(input("请输入新的目标次数："))
-                        updated_task = {
-                            "target": new_target
-                        }
-                    case 3:
-                        new_reminder = input("请输入新的提醒时间：")
-                        updated_task ={
-                            "reminder":new_reminder
-                        }
-                    case 4:
+                    case "2":
+                        while True:
+                            try:
+                                new_target = int(input("请输入新的目标次数："))
+                                if new_target > 0:
+                                    updated_task = {
+                                        "target":new_target
+                                    } 
+                                    print("次数修改成功")
+                                    break
+                                else:
+                                    print("次数必须为正")
+                            except ValueError:
+                                print("请输入数字！")
+                                continue
+
+                    case "3":
+                        new_reminder = input(f"请输入新的提醒时间：{format_time}")
+
+                    case "4":
                         new_deadline = input("请输入新的截止时间：")
                         updated_task = {
                             "deadline" : new_deadline
                         }
-                    case 5:
+                    case "5":
                         break
+                    case _:
+                        print("输入内容无效，请重新输入")
+                        continue
+                    
                 if update_task(tasks,t_id,updated_task) :
                     save_tasks(tasks,"data/tasks.json")
                     print("修改成功！")
+                    break
             else:
                 print("任务不存在！请重新输入")
                 continue
@@ -176,11 +190,28 @@ while True:
 
     elif choice == "5":
         new_name = input("请输入任务名称：")
-        new_cycle = input("请选择任务周期(daily/weekly/monthly):")
-        if new_cycle == "daily":
-            new_target = 1
-        else:
-            new_target = int(input("请输入目标次数："))
+        while True:
+            new_cycle = input("请选择任务周期(daily/weekly/monthly):")
+            if new_cycle == "daily":
+                new_target = 1
+                break
+            elif new_cycle in ("weekly", "monthly"):
+                while True:
+                    try:
+                        new_target = int(input("请输入目标次数："))
+                        if new_target > 0:
+                            break
+                        else:
+                            print("次数应该为正")
+                            continue
+                    except ValueError:
+                        print("请输入数字")
+                        continue
+
+                break
+            else:
+                print("周期不存在，请重新输入")
+                continue
         new_reminder = format_time("请输入提醒时间：")
         new_deadline = format_time("请输入每日截止时间：")
         new_task = {
