@@ -1,28 +1,41 @@
-import json,os
-from datetime import date,timedelta
+import json
+import os
+from datetime import date, timedelta
+
+from utils.validators import get_input
+
 
 def load_tasks(file_path):
     if not os.path.exists(file_path):
         with open(file_path, "w", encoding="utf-8") as file:
-            json.dump({}, file)
+            json.dump({}, file, ensure_ascii=False)
         return {}
-    else:
-        try:
-            with open(file_path, "r", encoding="utf-8") as file:
-                tasks = json.load(file)
-            return tasks
-        except json.JSONDecodeError:
-            with open(file_path, "w", encoding="utf-8") as file:
-                json.dump({}, file)
-            return {}
+
+    try:
+        with open(file_path, "r", encoding="utf-8") as file:
+            tasks = json.load(file)
+
+        if not isinstance(tasks, dict):
+            raise ValueError("任务数据必须是 JSON 对象")
+
+        return tasks
+    except (json.JSONDecodeError, OSError, ValueError):
+        with open(file_path, "w", encoding="utf-8") as file:
+            json.dump({}, file, ensure_ascii=False)
+        return {}
+
 
 def save_tasks(tasks, file_path):
-    with open(file_path, "w", encoding="utf-8") as file:
-        json.dump(tasks, file)
-    return True
+    try:
+        with open(file_path, "w", encoding="utf-8") as file:
+            json.dump(tasks, file, ensure_ascii=False)
+        return True
+    except (OSError, TypeError, ValueError):
+        return False
+
 
 def create_task(tasks, new_task):
-    #检查任务名称是否重复
+    # 检查任务名称是否重复
     for key_name in tasks:
 
         if tasks[key_name]["name"] == new_task["name"]:
@@ -48,12 +61,11 @@ def create_task(tasks, new_task):
     new_task["overdue_history"] = []
     new_task["overdue_completion_history"] = []
 
-    #全部循环检查完毕后再创建
+    # 全部循环检查完毕后再创建
     task_id = f"task{len(tasks) + 1}"
     tasks[task_id] = new_task
     print("创建成功！")
     return True
-
 
 
 def delete_task(tasks, task_id):
@@ -75,6 +87,7 @@ def delete_task(tasks, task_id):
     else:
         return False
 
+
 def update_task(tasks, task_id, updated_task):
     if task_id in tasks:
         for key, value in updated_task.items():
@@ -87,71 +100,51 @@ def update_task(tasks, task_id, updated_task):
     else:
         return False
 
-def complete_task(tasks,task_id):
- 
-    if task_id in tasks:
-        task = tasks[task_id]
-        today = str(date.today())
-        status = get_task_status(task)
 
-        if status == "active":
-            task["completion_history"].append(today)
-            print("恭喜你，成功打卡")
-            return True
-        elif status == "overdue":
-            task["overdue_completion_history"].append(today)
-            print("下次一定要按时完成呦~")
-            return True
-        elif status == "completed":
-            print("这项任务已经完成了，无需再次操作。")
-            return False
-
-    else:
+def complete_task(tasks, task_id):
+    if task_id not in tasks:
         print("任务不存在，请检查后重新输入！")
         return False
 
-def format_time(prompt):
-            
-    def validate_hour(hour):
-        return 0 <= hour <= 23
+    task = tasks[task_id]
+    today = str(date.today())
+    status = get_task_status(task)
 
-    def validate_minute(minute):
-        return 0 <= minute <= 59
+    if status == "completed":
+        print("这项任务已经完成了，无需再次操作。")
+        return False
 
-    while True:
-        time = input(prompt)
-        time = time.replace("：",":")
+    if status == "active":
+        if today in task["completion_history"]:
+            print("今天已经打卡了，无需重复操作。")
+            return False
+        task["completion_history"].append(today)
+        print("恭喜你，成功打卡")
+        return True
 
-        try:
-            if ":" not in time:
-                time = f"{int(time):02d}:00"
-            hour,minute = time.split(":")
-            hour = int(hour)
-            minute = int(minute)
-            if validate_hour(hour) and validate_minute(minute):
-                break
-            else:
-                print("数字不符合范围，重新输入！")
-                continue
-        except ValueError:
-            print("请输入数字！")
-            continue
-            
-    time = f"{hour:02d}:{minute:02d}"
-    return time
+    if status == "overdue":
+        if today in task["overdue_completion_history"]:
+            print("今天已经补卡了，无需重复操作。")
+            return False
+        task["overdue_completion_history"].append(today)
+        print("下次一定要按时完成呦~")
+        return True
+
+    return False
+
 
 def get_current_progress(task):
     start_date = date.fromisoformat(task["start_date"])
     end_date = date.fromisoformat(task["end_date"])
     count = 0
 
-    #正常完成
+    # 正常完成
     for completed in task["completion_history"]:
         completion_date = date.fromisoformat(completed)
         if start_date <= completion_date <= end_date:
             count += 1
 
-    #逾期完成
+    # 逾期完成
     for overdue in task["overdue_completion_history"]:
         overdue_completion_date = date.fromisoformat(overdue)
         if overdue_completion_date > end_date:
@@ -165,22 +158,24 @@ def get_overdue_status(task):
 
     if status != "overdue":
         return False
-    
+
     today = str(date.today())
 
     for overdue in task["overdue_history"]:
         if overdue["date"] == today:
             return False
-        
-    reason = input(f"请输入{task['name']}本次逾期原因：")
-    
-    task["overdue_history"].append({
-        "date":today,
-        "reason":reason
-    })
+
+    reason = get_input(f"请输入{task['name']}本次逾期原因（输入 q 跳过）：")
+    if reason is None or not reason:
+        return False
+
+    task["overdue_history"].append(
+        {
+            "date": today,
+            "reason": reason,
+        }
+    )
     return True
-
-
 
 
 def get_task_status(task):
@@ -192,11 +187,9 @@ def get_task_status(task):
 
     if count >= target:
         return "completed"
-    
+
     elif today > end_date:
         return "overdue"
-    
+
     else:
         return "active"
-
-    

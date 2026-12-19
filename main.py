@@ -1,4 +1,20 @@
-from utils.task_data import load_tasks,create_task,save_tasks,complete_task,update_task,delete_task,format_time,get_current_progress,get_task_status,get_overdue_status
+from utils.task_data import (
+    load_tasks,
+    create_task,
+    save_tasks,
+    complete_task,
+    update_task,
+    delete_task,
+    get_current_progress,
+    get_task_status,
+    get_overdue_status,
+)
+
+from utils.validators import (
+    format_time,
+    get_input,
+    get_positive_integer,
+)
 from datetime import date
 
 tasks = load_tasks("data/tasks.json")
@@ -37,6 +53,7 @@ while True:
             print(f"{task['name']:<20} {task['cycle']:<8} {count}/{task['target']}{task['unit']}")
             if get_overdue_status(task):
                 save_tasks(tasks,"data/tasks.json")
+                break
 
     print("1. 完成任务")
     print("2. 查看任务详情")
@@ -46,7 +63,11 @@ while True:
     print("6. 退出")
     print("===============================")
 
-    choice = input("请选择操作（1-6）：")
+    try:
+        choice = input("请选择操作（1-6）：").strip()
+    except (EOFError, KeyboardInterrupt):
+        print("\n已退出程序。")
+        break
 
     if choice == "1":
         found = False
@@ -88,7 +109,7 @@ while True:
                 if task["overdue_history"]:
                     print("逾期记录    ：")
                     for overdue in task["overdue_history"]:
-                        print(f"日期：{overdue["date"]},原因：{overdue["reason"]}")
+                        print(f"日期：{overdue['date']}, 原因：{overdue['reason']}")
 
                 else:
                     print("逾期记录    ：暂无")
@@ -130,36 +151,73 @@ while True:
 
                 match update_choice:
                     case "1":
-                        new_name = input("请输入新的任务名称：")
+                        new_name = get_input("请输入新的任务名称（输入 q 取消）：")
+
+                        if new_name is None:
+                            print("已取消修改。")
+                            continue
+
+                        if not new_name:
+                            print("任务名称不能为空！")
+                            continue
+
+                        duplicate = False
+
+                        for task_id, task in tasks.items():
+                            if task["name"] == new_name and task_id != t_id:
+                                duplicate = True
+                                break
+
+                        if duplicate:
+                            print("该任务名称已存在，请使用其他名称！")
+                            continue
+
                         updated_task = {
                             "name": new_name
                         }
+
                     case "2":
-                        while True:
-                            try:
-                                new_target = int(input("请输入新的目标次数："))
-                                if new_target > 0:
-                                    updated_task = {
-                                        "target":new_target
-                                    } 
-                                    print("次数修改成功")
-                                    break
-                                else:
-                                    print("次数必须为正")
-                            except ValueError:
-                                print("请输入数字！")
-                                continue
+                        new_target = get_positive_integer(
+                            "请输入新的目标次数（输入 q 取消）："
+                        )
+
+                        if new_target is None:
+                            print("已取消修改。")
+                            continue
+
+                        updated_task = {
+                            "target": new_target
+                        }
 
                     case "3":
-                        new_reminder = input(f"请输入新的提醒时间：{format_time}")
+                        new_reminder = format_time(
+                            "请输入新的提醒时间（输入 q 取消）："
+                        )
+
+                        if new_reminder is None:
+                            print("已取消修改。")
+                            continue
+
+                        updated_task = {
+                            "reminder": new_reminder
+                        }
 
                     case "4":
-                        new_deadline = input("请输入新的截止时间：")
+                        new_deadline = format_time(
+                            "请输入新的截止时间（输入 q 取消）："
+                        )
+
+                        if new_deadline is None:
+                            print("已取消修改。")
+                            continue
+
                         updated_task = {
-                            "deadline" : new_deadline
+                            "deadline": new_deadline
                         }
+
                     case "5":
                         break
+
                     case _:
                         print("输入内容无效，请重新输入")
                         continue
@@ -182,38 +240,85 @@ while True:
                 found = True
                 break
         if found:
-            if delete_task(tasks,task_id):
-                save_tasks(tasks,"data/tasks.json")
+            confirm = input("确定要删除这个任务吗？(y/n)：").strip().lower()
+
+            if confirm == "y":
+                if delete_task(tasks, task_id):
+                    save_tasks(tasks, "data/tasks.json")
+                    print("删除成功！")
+            elif confirm == "n":
+                print("已取消删除。")
+            else:
+                print("输入无效，已取消删除。")
         else:
             print("任务不存在，请重新输入")
 
 
     elif choice == "5":
-        new_name = input("请输入任务名称：")
+
         while True:
-            new_cycle = input("请选择任务周期(daily/weekly/monthly):")
+            new_name = get_input("请输入任务名称（输入 q 取消）：")
+
+            if new_name is None:
+                print("已取消创建任务。")
+                break
+
+            if not new_name:
+                print("任务名称不能为空，请重新输入！")
+                continue
+
+            duplicate = False
+            for task in tasks.values():
+                if task["name"] == new_name:
+                    duplicate = True
+                    break
+
+            if duplicate:
+                print("该任务名称已存在，请使用其他名称！")
+                continue
+
+            break
+
+        if new_name is None:
+            continue
+
+        while True:
+            new_cycle = get_input(
+                "请选择任务周期(daily/weekly/monthly，输入 q 取消)："
+            )
+
+            if new_cycle is None:
+                print("已取消创建任务。")
+                break
+
             if new_cycle == "daily":
                 new_target = 1
                 break
             elif new_cycle in ("weekly", "monthly"):
-                while True:
-                    try:
-                        new_target = int(input("请输入目标次数："))
-                        if new_target > 0:
-                            break
-                        else:
-                            print("次数应该为正")
-                            continue
-                    except ValueError:
-                        print("请输入数字")
-                        continue
+                new_target = get_positive_integer("请输入目标次数（输入 q 取消）：")
+
+                if new_target is None:
+                    break
 
                 break
             else:
                 print("周期不存在，请重新输入")
                 continue
-        new_reminder = format_time("请输入提醒时间：")
-        new_deadline = format_time("请输入每日截止时间：")
+
+        if new_cycle is None or new_target is None:
+            print("已取消创建任务。")
+            continue
+        
+        new_reminder = format_time("请输入提醒时间（输入 q 取消）：")
+        if new_reminder is None:
+            print("已取消创建任务。")
+            continue
+
+        new_deadline = format_time("请输入每日截止时间（输入 q 取消）：")
+        if new_deadline is None:
+            print("已取消创建任务。")
+            continue
+
         new_task = {
             "name" : new_name,
             "cycle" : new_cycle,
