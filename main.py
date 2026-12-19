@@ -10,11 +10,7 @@ from utils.task_data import (
     get_overdue_status,
 )
 
-from utils.validators import (
-    format_time,
-    get_input,
-    get_positive_integer,
-)
+import utils.validators
 from datetime import date
 
 tasks = load_tasks("data/tasks.json")
@@ -63,11 +59,7 @@ while True:
     print("6. 退出")
     print("===============================")
 
-    try:
-        choice = input("请选择操作（1-6）：").strip()
-    except (EOFError, KeyboardInterrupt):
-        print("\n已退出程序。")
-        break
+    choice = input("请选择操作（1-6）：")
 
     if choice == "1":
         found = False
@@ -109,7 +101,7 @@ while True:
                 if task["overdue_history"]:
                     print("逾期记录    ：")
                     for overdue in task["overdue_history"]:
-                        print(f"日期：{overdue['date']}, 原因：{overdue['reason']}")
+                        print(f"日期：{overdue["date"]},原因：{overdue["reason"]}")
 
                 else:
                     print("逾期记录    ：暂无")
@@ -151,7 +143,7 @@ while True:
 
                 match update_choice:
                     case "1":
-                        new_name = get_input("请输入新的任务名称（输入 q 取消）：")
+                        new_name = utils.validators.get_input("请输入新的任务名称（输入 q 取消）：")
 
                         if new_name is None:
                             print("已取消修改。")
@@ -177,7 +169,7 @@ while True:
                         }
 
                     case "2":
-                        new_target = get_positive_integer(
+                        new_target = utils.validators.get_positive_integer(
                             "请输入新的目标次数（输入 q 取消）："
                         )
 
@@ -190,7 +182,7 @@ while True:
                         }
 
                     case "3":
-                        new_reminder = format_time(
+                        new_reminder = utils.validators.format_time(
                             "请输入新的提醒时间（输入 q 取消）："
                         )
 
@@ -203,7 +195,7 @@ while True:
                         }
 
                     case "4":
-                        new_deadline = format_time(
+                        new_deadline = utils.validators.format_time(
                             "请输入新的截止时间（输入 q 取消）："
                         )
 
@@ -257,7 +249,7 @@ while True:
     elif choice == "5":
 
         while True:
-            new_name = get_input("请输入任务名称（输入 q 取消）：")
+            new_name = utils.validators.get_input("请输入任务名称（输入 q 取消）：")
 
             if new_name is None:
                 print("已取消创建任务。")
@@ -283,7 +275,7 @@ while True:
             continue
 
         while True:
-            new_cycle = get_input(
+            new_cycle = utils.validators.get_input(
                 "请选择任务周期(daily/weekly/monthly，输入 q 取消)："
             )
 
@@ -295,7 +287,7 @@ while True:
                 new_target = 1
                 break
             elif new_cycle in ("weekly", "monthly"):
-                new_target = get_positive_integer("请输入目标次数（输入 q 取消）：")
+                new_target = utils.validators.get_positive_integer("请输入目标次数（输入 q 取消）：")
 
                 if new_target is None:
                     break
@@ -309,12 +301,12 @@ while True:
             print("已取消创建任务。")
             continue
         
-        new_reminder = format_time("请输入提醒时间（输入 q 取消）：")
+        new_reminder = utils.validators.format_time("请输入提醒时间（输入 q 取消）：")
         if new_reminder is None:
             print("已取消创建任务。")
             continue
 
-        new_deadline = format_time("请输入每日截止时间（输入 q 取消）：")
+        new_deadline = utils.validators.format_time("请输入每日截止时间（输入 q 取消）：")
         if new_deadline is None:
             print("已取消创建任务。")
             continue
